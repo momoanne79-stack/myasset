@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>우리집 자산 포트폴리오</title>
+  
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2171/2171031.png">
+  <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/2171/2171031.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body { 
+      -webkit-tap-highlight-color: transparent; 
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input, select { font-size: 16px !important; transition: all 0.2s; }
+    input:focus, select:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1); }
+    
+    body, div, input, select, button, span, p, h1, h2, h3, h4, th, td, svg, line, circle, text {
+      transition-property: background-color, border-color, color, fill, stroke;
+      transition-duration: 0.25s;
+      transition-timing-function: ease-in-out;
+    }
+    
+    html.dark body { background-color: #0f172a !important; color: #f8fafc !important; }
+    html.dark .bg-white { background-color: #1e293b !important; border-color: #334155 !important; }
+    html.dark .bg-white\/90 { background-color: rgba(30, 41, 59, 0.95) !important; border-color: #334155 !important; }
+    html.dark .bg-slate-50 { background-color: #334155 !important; border-color: #475569 !important; }
+    html.dark .bg-slate-100 { background-color: #0f172a !important; }
+    html.dark .bg-slate-200 { background-color: #475569 !important; color: #f8fafc !important; }
+    html.dark .bg-slate-50\/50 { background-color: rgba(51, 65, 85, 0.5) !important; border-color: #334155 !important; }
+    html.dark .bg-blue-50\/50 { background-color: rgba(59, 130, 246, 0.1) !important; border-color: rgba(59, 130, 246, 0.2) !important; }
+    html.dark .bg-indigo-50\/30 { background-color: rgba(99, 102, 241, 0.1) !important; }
+    html.dark .text-slate-900, html.dark .text-slate-800 { color: #f8fafc !important; }
+    html.dark .text-slate-700 { color: #e2e8f0 !important; }
+    html.dark .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark .text-slate-500, html.dark .text-slate-400 { color: #94a3b8 !important; }
+    html.dark .border-slate-100 { border-color: #334155 !important; }
+    html.dark .border-slate-200 { border-color: #475569 !important; }
+    html.dark .shadow-sm { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3) !important; }
+    html.dark input, html.dark select { background-color: #0f172a !important; color: #f8fafc !important; border-color: #475569 !important; }
+    html.dark input:focus, html.dark select:focus { border-color: #818cf8 !important; box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2) !important; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect, useRef } = React;
+    const { motion, AnimatePresence, Reorder, useDragControls } = window.Motion || {}; 
+
+    const STORAGE_KEY = 'family_asset_v5_enhanced';
+    const THEME_KEY = 'family_asset_theme';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDbakE0wTUFXrPIspTAd06bN_IofVjYWM0",
+      authDomain: "family-98882.firebaseapp.com",
+      databaseURL: "https://family-98882-default-rtdb.firebaseio.com",
+      projectId: "family-98882",
+      storageBucket: "family-98882.firebasestorage.app",
+      messagingSenderId: "681940946926",
+      appId: "1:681940946926:web:f359d35636c3d7d3f448ff"
+    };
+
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const INITIAL_PORTFOLIOS = {
+      병규: { principal: 70350000, accounts: { 토스: { holdings: { "KODEX 200 타겟위클리커버드콜": 1356, "KODEX 머니마켓액티브": 57 }, avgPrices: {}, cash: 70000 }, 연금: { holdings: { "PLUS 고배당주": 364, "KODEX S&P500": 223, "TIGER 미국배당다우존스": 344, "한국부동산리츠": 937 }, avgPrices: {}, cash: 0 }, ISA: { holdings: { "PLUS 고배당주": 509, "KODEX S&P500": 149, "TIGER 미국배당다우존스": 551, "하이일드액티브": 565, "한국부동산리츠": 940 }, avgPrices: {}, cash: 0 }, IRP: { holdings: { "PLUS 고배당주": 110, "KODEX S&P500": 10, "TIGER 미국배당다우존스": 76, "미국채혼합50": 148 }, avgPrices: {}, cash: 0 } } },
+      예진: { principal: 154710000, accounts: { 토스: { holdings: { "KODEX 200": 274, "KODEX 200 타겟위클리커버드콜": 1247, "PLUS 고배당주": 1035, "KODEX 머니마켓액티브": 574, "현대차2우B": 22, "TIGER 200": 25 }, avgPrices: {}, cash: 1280000 }, 연금: { holdings: { "PLUS 고배당주": 298, "KODEX S&P500": 256, "TIGER 미국배당다우존스": 522, "한국부동산리츠": 676 }, avgPrices: {}, cash: 0 }, ISA: { holdings: { "PLUS 고배당주": 650, "KODEX S&P500": 232, "TIGER 미국배당다우존스": 406, "하이일드액티브": 341, "한국부동산리츠": 800 }, avgPrices: {}, cash: 1390000 }, IRP: { holdings: { "PLUS 고배당주": 69, "TIGER 미국배당다우존스": 160, "미국채혼합50": 157 }, avgPrices: {}, cash: 0 } } },
+      엄마: { principal: 20000000, accounts: { 삼성: { holdings: { "PLUS 고배당주": 296, "KODEX 머니마켓액티브": 97, "KODEX 200 타겟위클리커버드콜": 458 }, avgPrices: {}, cash: 0 } } },
+      아연: { principal: 1220000, accounts: { 토스: { holdings: { "TIGER 200": 20 }, avgPrices: {}, cash: 0 } } }
+    };
+    const INITIAL_STOCK_LIST = [ "KODEX 200 타겟위클리커버드콜", "KODEX 머니마켓액티브", "PLUS 고배당주", "KODEX S&P500", "TIGER 미국배당다우존스", "한국부동산리츠", "하이일드액티브", "미국채혼합50", "KODEX 200", "현대차2우B", "TIGER 200" ];
+    const INITIAL_OTHER_ASSETS = [
+      { id: 'kospi', label: '코스피', type: 'index' }, { id: 'realEstate', label: '주거/기타', type: 'asset' }, { id: 'cash', label: '현금', type: 'asset' },
+      { id: 'savings', label: '적금', type: 'asset' }, { id: 'deposits', label: '예금', type: 'asset' }, { id: 'pension', label: '도민연금', type: 'asset' },
+      { id: 'umbrella', label: '노란우산', type: 'asset' }, { id: 'debt', label: '부채(대출)', type: 'debt' }
+    ];
+    const INITIAL_CATEGORIES = {
+      "KODEX 200 타겟위클리커버드콜": "배당주", "KODEX 머니마켓액티브": "현금", "PLUS 고배당주": "배당주", 
+      "KODEX S&P500": "지수주", "TIGER 미국배당다우존스": "배당주", "한국부동산리츠": "배당주", 
+      "하이일드액티브": "채권혼합", "미국채혼합50": "채권혼합", "KODEX 200": "지수주", "현대차2우B": "배당주", "TIGER 200": "지수주"
+    };
+    const INITIAL_CASH_FLOWS = [
+      { id: 'cf1', label: '주식투자 (병규)', type: 'stock', amount: 700000 },
+      { id: 'cf2', label: '주식투자 (아내)', type: 'stock', amount: 700000 },
+      { id: 'cf3', label: '적금 (아내)', type: 'safe', amount: 2500000 },
+      { id: 'cf4', label: '노란우산', type: 'safe', amount: 200000 },
+      { id: 'cf5', label: '도민연금 (병규)', type: 'safe', amount: 80000 },
+      { id: 'cf6', label: '도민연금 (아내)', type: 'safe', amount: 80000 }
+    ];
+    const CATEGORY_OPTIONS = ["미분류", "지수주", "배당주", "성장주", "채권혼합", "현금"];
+    const getToday = () => new Date().toLocaleDateString('sv');
+
+    // 공용 드래그 박스 컴포넌트
+    const DraggableBlock = ({ value, className, children }) => {
+      const dragControls = useDragControls();
+      return (
+        <Reorder.Item 
+          value={value} 
+          dragListener={false} 
+          dragControls={dragControls} 
+          className={className}
+        >
+          {children(dragControls)}
+        </Reorder.Item>
+      );
+    };
+
+    // 단가 입력용 재정렬 아이템
+    const StockReorderItem = ({ s, ticker, onTickerChange, price, onPriceChange, onRemove, format }) => {
+      const dragControls = useDragControls();
+      return (
+        <Reorder.Item 
+          value={s} dragListener={false} dragControls={dragControls} 
+          className="flex justify-between items-center gap-2 bg-slate-50/50 p-3 rounded-2xl border border-slate-100 shadow-sm transition-shadow hover:shadow-md min-w-0"
+        >
+          <div 
+            className="reorder-handle text-slate-400 text-lg font-black px-1 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing"
+            onPointerDown={(e) => dragControls.start(e)} style={{ touchAction: "none" }} 
+          >☰</div>
+          <div className="flex-1 min-w-0 flex flex-col justify-center">
+            <label className="text-sm font-bold text-slate-800 truncate block w-full">{s}</label>
+            <div className="flex items-center gap-1 mt-1 shrink-0">
+              <span className="text-[10px] font-bold text-slate-400 bg-white px-1.5 py-0.5 rounded border border-slate-200 shrink-0">티커</span>
+              <input type="text" value={ticker || ''} onChange={e => onTickerChange(s, e.target.value)} placeholder="코드 입력" className="text-[11px] font-bold bg-transparent border-b border-slate-300 w-16 text-slate-500 pb-0.5 outline-none focus:border-indigo-500 shrink-0" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <input type="text" value={price ? format(price) : ''} onChange={e => onPriceChange(s, e.target.value)} className="w-20 md:w-28 bg-white border border-slate-200 p-2 rounded-xl text-right font-black text-indigo-700 shadow-inner text-sm md:text-base shrink-0" placeholder="0" />
+            <button onClick={() => onRemove(s)} className="w-7 h-7 flex items-center justify-center bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-600 rounded-lg font-black transition-colors shrink-0">✕</button>
+          </div>
+        </Reorder.Item>
+      );
+    };
+
+    // 포트폴리오용 개별 종목 재정렬 아이템
+    const HoldingReorderItem = ({ s, q, name, acc, currentAvgPrice, currentStockPrice, stockCategory, onCategoryChange, onRemove, onQuantityChange, onAvgPriceChange, format }) => {
+      const dragControls = useDragControls();
+      const hasAvg = currentAvgPrice > 0;
+      const diffAmount = currentStockPrice - currentAvgPrice;
+      const diffPercent = hasAvg ? (diffAmount / currentAvgPrice) * 100 : 0;
+
+      return (
+        <Reorder.Item
+          value={s} dragListener={false} dragControls={dragControls}
+          className="flex flex-col bg-white p-3 rounded-xl border border-slate-100 shadow-sm gap-2 min-w-0"
+        >
+          <div className="flex items-center gap-2 w-full min-w-0">
+            <div
+              className="reorder-handle text-slate-400 text-lg font-black px-1 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing"
+              onPointerDown={(e) => dragControls.start(e)} style={{ touchAction: "none" }}
+            >☰</div>
+            <button onClick={() => onRemove(name, acc, s)} className="w-6 h-6 flex items-center justify-center bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-500 rounded-md font-bold transition-colors shrink-0">✕</button>
+            <span className="text-[13px] md:text-sm font-bold text-slate-700 flex-1 truncate">{s}</span>
+            {hasAvg && q > 0 && currentStockPrice > 0 && (
+              <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md shrink-0 ${diffAmount >= 0 ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-blue-500'}`}>
+                {diffAmount >= 0 ? '▲' : '▼'}{Math.abs(diffPercent).toFixed(1)}%
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap md:flex-nowrap items-center gap-2 bg-slate-50/50 p-2 rounded-lg border border-slate-100/50 mt-1 min-w-0">
+            <select value={stockCategory || '미분류'} onChange={(e) => onCategoryChange(s, e.target.value)} className="text-[10px] font-bold bg-white text-slate-600 border border-slate-200 px-2 py-1.5 rounded-md outline-none cursor-pointer shrink-0">
+              {CATEGORY_OPTIONS.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+            <div className="flex-1 flex items-center justify-end gap-2 shrink-0">
+              <span className="text-[10px] font-bold text-slate-400 shrink-0">수량:</span>
+              <div className="relative w-20 md:w-24 shrink-0">
+                <input type="text" value={q ? format(q) : ''} onChange={e => onQuantityChange(name, acc, s, e.target.value)} className="w-full bg-white border border-slate-200 p-1.5 rounded-md text-right font-black text-slate-800 pr-4 text-[11px]" placeholder="0" />
+                <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-400">주</span>
+              </div>
+            </div>
+            <div className="w-full md:w-auto md:border-l md:border-slate-200 md:pl-2 flex items-center justify-between md:justify-end gap-2 mt-1 md:mt-0 pt-1 md:pt-0 border-t border-slate-200 md:border-t-0 shrink-0">
+              <span className="text-[10px] font-bold text-slate-400 shrink-0">평단가:</span>
+              <div className="relative w-24 md:w-28 shrink-0">
+                <input type="text" value={currentAvgPrice ? format(currentAvgPrice) : ''} onChange={e => onAvgPriceChange(name, acc, s, e.target.value)} className="w-full bg-white border border-slate-200 p-1.5 rounded-md text-right font-bold text-slate-600 text-[11px] pr-4 outline-none focus:border-indigo-400" placeholder="미입력" />
+                <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-300">원</span>
+              </div>
+            </div>
+          </div>
+        </Reorder.Item>
+      );
+    };
+
+    function App() {
+      const [tab, setTab] = useState('dashboard');
+      const [loading, setLoading] = useState(true);
+      const [saveStatus, setSaveStatus] = useState('saved');
+      const isInitialMount = useRef(true);
+      
+      const [isDarkMode, setIsDarkMode] = useState(() => {
+        if (typeof window !== 'undefined') {
+          const savedTheme = localStorage.getItem(THEME_KEY);
+          if (savedTheme !== null) return savedTheme === 'dark';
+          return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        return false;
+      });
+      
+      const [global, setGlobal] = useState({ date: getToday(), kospi: 5500, targetGoal: 1000000000, realEstate: 500000000, cash: 5000000, savings: 10000000, deposits: 20000000, pension: 0, umbrella: 0, debt: 0 });
+      const [otherAssetsList, setOtherAssetsList] = useState(INITIAL_OTHER_ASSETS);
+      const [stockList, setStockList] = useState(INITIAL_STOCK_LIST);
+      const [tickers, setTickers] = useState({});
+      const [prices, setPrices] = useState({});
+      const [portfolios, setPortfolios] = useState(INITIAL_PORTFOLIOS);
+      const [history, setHistory] = useState([]);
+      const [dividends, setDividends] = useState([]);
+      const [stockCategories, setStockCategories] = useState(INITIAL_CATEGORIES);
+      
+      const [cashFlows, setCashFlows] = useState(INITIAL_CASH_FLOWS);
+      const [simConfig, setSimConfig] = useState({ stockGrowth: 5.0, divYield: 4.0 }); 
+
+      const [newMemberName, setNewMemberName] = useState('');
+      const [newStockName, setNewStockName] = useState('');
+      
+      const [showAllHistory, setShowAllHistory] = useState(false);
+      const [showAllDividends, setShowAllDividends] = useState(false);
+      const [detailModal, setDetailModal] = useState(null);
+
+      const [divInputMonth, setDivInputMonth] = useState(() => new Date().toISOString().slice(0, 7));
+      const [divInputAmount, setDivInputAmount] = useState('');
+      const [isAutoDivMode, setIsAutoDivMode] = useState(false);
+      const [perShareDivs, setPerShareDivs] = useState({}); 
+      const [extraDivAmount, setExtraDivAmount] = useState('');
+
+      const [expandedMember, setExpandedMember] = useState(null);
+      const [expandedAccount, setExpandedAccount] = useState(null);
+
+      useEffect(() => {
+        if (isDarkMode) { document.documentElement.classList.add('dark'); localStorage.setItem(THEME_KEY, 'dark'); } 
+        else { document.documentElement.classList.remove('dark'); localStorage.setItem(THEME_KEY, 'light'); }
+      }, [isDarkMode]);
+
+      const fetchFromCloud = () => {
+        setSaveStatus('loading...');
+        db.ref('family_asset').once('value')
+          .then((snapshot) => {
+            const p = snapshot.val() || {};
+            const localStr = localStorage.getItem(STORAGE_KEY);
+            const local = localStr ? JSON.parse(localStr) : {};
+
+            setGlobal(prev => ({ ...prev, ...(local.global || {}), ...(p.global || {}), date: getToday() }));
+            setOtherAssetsList(p.otherAssetsList || local.otherAssetsList || INITIAL_OTHER_ASSETS);
+            setStockList(p.stockList || local.stockList || INITIAL_STOCK_LIST);
+            setTickers(p.tickers || local.tickers || {});
+            setPrices(p.prices || local.prices || {});
+            
+            let mergedPortfolios = INITIAL_PORTFOLIOS;
+            if (p.portfolios_json) {
+              try { mergedPortfolios = JSON.parse(p.portfolios_json); } catch(e){}
+            } else if (p.portfolios) {
+              mergedPortfolios = p.portfolios;
+            } else if (local.portfolios_json) {
+              try { mergedPortfolios = JSON.parse(local.portfolios_json); } catch(e){}
+            } else if (local.portfolios) {
+              mergedPortfolios = local.portfolios;
+            }
+            
+            if(Object.keys(mergedPortfolios).length > 0) setPortfolios(mergedPortfolios);
+            else setPortfolios(INITIAL_PORTFOLIOS);
+
+            setHistory(p.history || local.history || []);
+            const mergedDivs = (p.dividends && p.dividends.length > 0) ? p.dividends : (local.dividends && local.dividends.length > 0 ? local.dividends : []);
+            setDividends(mergedDivs);
+            setStockCategories(p.stockCategories || local.stockCategories || INITIAL_CATEGORIES);
+            const mergedCashFlows = (p.cashFlows && p.cashFlows.length > 0) ? p.cashFlows : (local.cashFlows && local.cashFlows.length > 0 ? local.cashFlows : INITIAL_CASH_FLOWS);
+            setCashFlows(mergedCashFlows);
+            setSimConfig(p.simConfig || local.simConfig || { stockGrowth: 5.0, divYield: 4.0 });
+            setLoading(false);
+            setSaveStatus('saved');
+          })
+          .catch(e => {
+            console.error("클라우드 로드 실패, 로컬 데이터 사용", e);
+            const localStr = localStorage.getItem(STORAGE_KEY);
+            const local = localStr ? JSON.parse(localStr) : {};
+            
+            setGlobal(prev => ({ ...prev, ...(local.global || {}), date: getToday() }));
+            setOtherAssetsList(local.otherAssetsList || INITIAL_OTHER_ASSETS);
+            setStockList(local.stockList || INITIAL_STOCK_LIST);
+            setTickers(local.tickers || {});
+            setPrices(local.prices || {});
+            
+            let mergedPortfolios = INITIAL_PORTFOLIOS;
+            if (local.portfolios_json) {
+              try { mergedPortfolios = JSON.parse(local.portfolios_json); } catch(e){}
+            } else if (local.portfolios) {
+              mergedPortfolios = local.portfolios;
+            }
+            
+            if(Object.keys(mergedPortfolios).length > 0) setPortfolios(mergedPortfolios);
+            else setPortfolios(INITIAL_PORTFOLIOS);
+            
+            setHistory(local.history || []);
+            setDividends(local.dividends || []);
+            setStockCategories(local.stockCategories || INITIAL_CATEGORIES);
+            setCashFlows(local.cashFlows || INITIAL_CASH_FLOWS);
+            setSimConfig(local.simConfig || { stockGrowth: 5.0, divYield: 4.0 });
+            setLoading(false);
+            setSaveStatus('saved');
+          });
+      };
+
+      useEffect(() => { fetchFromCloud(); }, []);
+
+      useEffect(() => {
+        if (loading) return;
+        if (isInitialMount.current) { isInitialMount.current = false; return; }
+        setSaveStatus('saving');
+        const tid = setTimeout(() => {
+          const dataToSave = { 
+            global, otherAssetsList, stockList, tickers, prices, 
+            portfolios, portfolios_json: JSON.stringify(portfolios), 
+            history, dividends, stockCategories, cashFlows, simConfig 
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+          db.ref('family_asset').set(dataToSave).then(() => setSaveStatus('saved')).catch(e => setSaveStatus('saved'));
+        }, 1000); 
+        return () => clearTimeout(tid);
+      }, [global, otherAssetsList, stockList, tickers, prices, portfolios, history, dividends, stockCategories, cashFlows, simConfig, loading]);
+
+      const format = (v) => new Intl.NumberFormat('ko-KR').format(Math.round(v || 0));
+      const formatSmall = (v) => new Intl.NumberFormat('ko-KR', { notation: 'compact' }).format(v || 0);
+
+      const stats = useMemo(() => {
+        let stockVal = 0, cashVal = 0, totalPrincipal = 0;
+        const pStats = {};
+
+        Object.entries(portfolios).forEach(([name, data]) => {
+          let pVal = 0;
+          Object.values(data.accounts).forEach(acc => {
+            cashVal += (acc.cash || 0);
+            pVal += (acc.cash || 0);
+            Object.entries(acc.holdings).forEach(([s, q]) => {
+              const v = q * (prices[s] || 0);
+              stockVal += v; pVal += v;
+            });
+          });
+          totalPrincipal += (data.principal || 0);
+          pStats[name] = { total: pVal, principal: data.principal || 0, profit: pVal - (data.principal || 0), yield: data.principal ? ((pVal - data.principal) / data.principal) * 100 : 0 };
+        });
+
+        let otherAssetTotal = 0; let totalDebt = 0;
+        otherAssetsList.forEach(item => {
+          const val = global[item.id] || 0;
+          if (item.type === 'asset') otherAssetTotal += val; else if (item.type === 'debt') totalDebt += val;
+        });
+
+        const totalAssets = otherAssetTotal + stockVal + cashVal;
+        const totalProfit = (stockVal + cashVal) - totalPrincipal;
+
+        return { totalAssets, netWorth: totalAssets - totalDebt, stockVal, cashVal, totalPrincipal, totalProfit, pStats };
+      }, [global, prices, portfolios, otherAssetsList]);
+
+      const prevStats = useMemo(() => {
+        const pastHistory = history.filter(h => h.date !== (global.date || getToday()));
+        if (pastHistory.length === 0) return null;
+        const prev = pastHistory[pastHistory.length - 1];
+        const diffAmount = stats.netWorth - prev.netWorth;
+        const diffPercent = prev.netWorth ? (diffAmount / prev.netWorth) * 100 : 0;
+        return { netWorth: prev.netWorth, date: prev.date, diffAmount, diffPercent };
+      }, [history, stats.netWorth, global.date]);
+
+      const totalSharesPerStock = useMemo(() => {
+        const totals = {};
+        Object.values(portfolios).forEach(p => Object.values(p.accounts).forEach(acc => {
+          Object.entries(acc.holdings).forEach(([s, q]) => { if (q > 0) totals[s] = (totals[s] || 0) + q; });
+        }));
+        return totals;
+      }, [portfolios]);
+
+      const calculatedTotalDiv = useMemo(() => {
+        let sum = Object.entries(perShareDivs).reduce((acc, [s, div]) => acc + (div * (totalSharesPerStock[s] || 0)), 0);
+        sum += Number(String(extraDivAmount).replace(/[^0-9]/g, '') || 0);
+        return sum;
+      }, [perShareDivs, totalSharesPerStock, extraDivAmount]);
+
+      const pieData = useMemo(() => {
+        const map = {}; let total = 0;
+        Object.values(portfolios).forEach(m => Object.values(m.accounts).forEach(acc => Object.entries(acc.holdings).forEach(([s, q]) => {
+          const val = q * (prices[s] || 0); if(val > 0) { map[s] = (map[s] || 0) + val; total += val; }
+        })));
+        const sorted = Object.entries(map).sort((a,b) => b[1] - a[1]);
+        const colors = ['#6366f1', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b', '#0ea5e9', '#84cc16'];
+        let accPercent = 0;
+        const segments = sorted.map(([name, val], i) => {
+          const percent = (val / total) * 100; const start = accPercent; accPercent += percent; const color = colors[i % colors.length];
+          return { name, val, percent, color, gradientStr: `${color} ${start}% ${accPercent}%` };
+        });
+        return { total, segments, gradient: segments.length > 0 ? `conic-gradient(${segments.map(s => s.gradientStr).join(', ')})` : '' };
+      }, [portfolios, prices]);
+
+      const categoryPieData = useMemo(() => {
+        const map = { '지수주': 0, '배당주': 0, '성장주': 0, '채권혼합': 0, '현금': 0, '미분류': 0 }; let total = 0;
+        Object.values(portfolios).forEach(m => {
+          Object.values(m.accounts).forEach(acc => {
+            if (acc.cash > 0) { map['현금'] += acc.cash; total += acc.cash; }
+            Object.entries(acc.holdings).forEach(([s, q]) => {
+              const val = q * (prices[s] || 0);
+              if (val > 0) {
+                const cat = stockCategories[s] || '미분류';
+                if (map[cat] !== undefined) { map[cat] += val; } else { map['미분류'] += val; }
+                total += val;
+              }
+            });
+          });
+        });
+        const sorted = Object.entries(map).filter(([k, v]) => v > 0).sort((a,b) => b[1] - a[1]);
+        const catColors = { '지수주': '#3b82f6', '배당주': '#f59e0b', '성장주': '#10b981', '채권혼합': '#8b5cf6', '현금': '#94a3b8', '미분류': '#f43f5e' };
+        let accPercent = 0;
+        const segments = sorted.map(([name, val]) => {
+          const percent = (val / total) * 100; const start = accPercent; accPercent += percent; const color = catColors[name] || '#ccc';
+          return { name, val, percent, color, gradientStr: `${color} ${start}% ${accPercent}%` };
+        });
+        return { total, segments, gradient: segments.length > 0 ? `conic-gradient(${segments.map(s => s.gradientStr).join(', ')})` : '' };
+      }, [portfolios, prices, stockCategories]);
+
+      const recentDividendBreakdown = useMemo(() => {
+        if (dividends.length === 0) return null;
+        const validDividends = dividends.filter(d => d.breakdown && Object.keys(d.breakdown).length > 0);
+        if (validDividends.length === 0) return null;
+        const latest = validDividends[validDividends.length - 1];
+        const sorted = Object.entries(latest.breakdown).sort((a, b) => b[1] - a[1]);
+        if (sorted.length === 0) return null;
+        const maxVal = sorted[0][1];
+        return { month: latest.month, total: latest.amount, items: sorted, maxVal };
+      }, [dividends]);
+
+      const saveRecord = () => {
+        const todayStr = global.date || getToday();
+        const newRecord = { date: todayStr, netWorth: stats.netWorth, stockVal: stats.stockVal, kospi: global.kospi || 0, prices: { ...prices } };
+        setHistory(prev => [...prev.filter(h => h.date !== todayStr), newRecord].sort((a,b) => a.date.localeCompare(b.date)));
+        alert(`${todayStr} 기준 자산 기록이 저장되었습니다.`);
+      };
+
+      const cashFlowStats = useMemo(() => {
+        let stockIn = 0, safeIn = 0;
+        cashFlows.forEach(cf => { if(cf.type === 'stock') stockIn += cf.amount; else safeIn += cf.amount; });
+        const total = stockIn + safeIn;
+        const stockPercent = total > 0 ? (stockIn / total) * 100 : 0;
+        return { stockIn, safeIn, total, stockPercent };
+      }, [cashFlows]);
+
+      const simData = useMemo(() => {
+        const d = []; 
+        let stock = stats.stockVal; 
+        let nonStock = stats.netWorth - stats.stockVal;
+        for (let i = 0; i <= 10; i++) {
+          const monthlyDiv = (stock * (simConfig.divYield / 100)) / 12;
+          d.push({ year: i === 0 ? '현재' : `${i}년후`, netWorth: stock + nonStock, div: monthlyDiv });
+          stock = (stock + (cashFlowStats.stockIn * 12)) * (1 + (simConfig.stockGrowth / 100));
+          nonStock += (cashFlowStats.safeIn * 12);
+        }
+        return d;
+      }, [stats.netWorth, stats.stockVal, cashFlowStats, simConfig]);
+
+      const processedHistory = useMemo(() => {
+        return history.map((h, i) => {
+          const prev = i > 0 ? history[i - 1] : null;
+          const diffAmount = prev ? h.netWorth - prev.netWorth : 0;
+          const diffPercent = prev && prev.netWorth !== 0 ? (diffAmount / prev.netWorth) * 100 : 0;
+          return { ...h, diffAmount, diffPercent };
+        }).reverse(); 
+      }, [history]);
+      const visibleHistory = showAllHistory ? processedHistory : processedHistory.slice(0, 10);
+
+      const processedDividends = useMemo(() => {
+        return dividends.map((d, i) => {
+          const prev = i > 0 ? dividends[i - 1] : null;
+          const diffAmount = prev ? d.amount - prev.amount : 0;
+          const diffPercent = prev && prev.amount !== 0 ? (diffAmount / prev.amount) * 100 : 0;
+          return { ...d, diffAmount, diffPercent };
+        }).reverse();
+      }, [dividends]);
+      const visibleDividends = showAllDividends ? processedDividends : processedDividends.slice(0, 10);
+
+      const handleAddCashFlow = () => {
+        const label = prompt("새로운 매월 저축/투자 항목 이름:");
+        if (!label || !label.trim()) return;
+        const typeStr = confirm(`[${label}]\n이 항목은 주식 등 '투자 자산'입니까?\n(확인=주식/투자, 취소=안전/예적금)`);
+        setCashFlows([...cashFlows, { id: 'cf_' + Date.now(), label: label.trim(), type: typeStr ? 'stock' : 'safe', amount: 0 }]);
+      };
+      const handleRemoveCashFlow = (id, label) => {
+        if (!confirm(`[${label}] 흐름을 삭제하시겠습니까?`)) return;
+        setCashFlows(cashFlows.filter(cf => cf.id !== id));
+      };
+      const handleUpdateCashFlow = (id, amountStr) => {
+        const amt = Number(amountStr.replace(/[^0-9]/g, ''));
+        setCashFlows(cashFlows.map(cf => cf.id === id ? { ...cf, amount: amt } : cf));
+      };
+      
+      const exportData = () => { prompt("아래 텍스트를 복사(Ctrl+C)하세요.", localStorage.getItem(STORAGE_KEY) || "{}"); };
+      const importData = () => {
+        const dataStr = prompt("복사한 텍스트 데이터를 붙여넣기 하세요.");
+        if (dataStr) { try { JSON.parse(dataStr); localStorage.setItem(STORAGE_KEY, dataStr); alert("성공! 새로고침합니다."); window.location.reload(); } catch (e) { alert("형식 오류"); } }
+      };
+      
+      const addOtherAsset = () => {
+        const label = prompt("추가할 항목 이름\n※ '부채', '대출' 포함시 부채(-)로 인식. '코스피', '지수' 포함시 pt로 표시");
+        if (!label || !label.trim()) return;
+        const cleanName = label.trim(); const id = 'custom_' + Date.now();
+        let type = 'asset'; if (cleanName.includes('부채') || cleanName.includes('대출')) type = 'debt'; else if (cleanName.includes('코스피') || cleanName.includes('지수')) type = 'index';
+        setOtherAssetsList([...otherAssetsList, { id, label: cleanName, type }]); setGlobal({ ...global, [id]: 0 });
+      };
+      const removeOtherAsset = (id, label) => {
+        if (!confirm(`[${label}] 삭제하시겠습니까?`)) return;
+        setOtherAssetsList(otherAssetsList.filter(a => a.id !== id)); const nextGlobal = { ...global }; delete nextGlobal[id]; setGlobal(nextGlobal);
+      };
+      const addStockList = () => {
+        if(!newStockName.trim() || stockList.includes(newStockName)) return;
+        setStockList([...stockList, newStockName]); setPrices({...prices, [newStockName]: 0}); setNewStockName('');
+      };
+      const removeStockList = (target) => {
+        if(!confirm(`[${target}]을(를) 삭제하시겠습니까?`)) return;
+        setStockList(stockList.filter(s => s !== target)); const nextPrices = {...prices}; delete nextPrices[target]; setPrices(nextPrices);
+      };
+      const addMember = () => {
+        if(!newMemberName.trim() || portfolios[newMemberName]) return;
+        setPortfolios({...portfolios, [newMemberName]: { principal: 0, accounts: { "기본": { holdings: {}, avgPrices: {}, cash: 0 } } }}); setNewMemberName('');
+      };
+      const removeMember = (name) => {
+        if(!confirm(`[${name}] 구성원과 데이터를 모두 삭제하시겠습니까?`)) return;
+        const next = {...portfolios}; delete next[name]; setPortfolios(next);
+      };
+      const addAccount = (name) => {
+        const accName = prompt("추가할 계좌/증권사 이름을 입력하세요:");
+        if (!accName || !accName.trim()) return; if (portfolios[name].accounts[accName.trim()]) { alert("이미 존재하는 이름입니다."); return; }
+        const next = JSON.parse(JSON.stringify(portfolios)); next[name].accounts[accName.trim()] = { holdings: {}, avgPrices: {}, cash: 0 }; setPortfolios(next);
+      };
+      const renameAccount = (name, oldAcc) => {
+        const newAcc = prompt(`[${oldAcc}] 계좌의 새 이름을 입력하세요:`, oldAcc);
+        if (!newAcc || !newAcc.trim() || newAcc.trim() === oldAcc) return; if (portfolios[name].accounts[newAcc.trim()]) { alert("이미 존재하는 이름입니다."); return; }
+        const next = JSON.parse(JSON.stringify(portfolios)); next[name].accounts[newAcc.trim()] = next[name].accounts[oldAcc]; delete next[name].accounts[oldAcc]; setPortfolios(next);
+      };
+      const removeAccount = (name, acc) => {
+        if(!confirm(`[${acc}] 계좌를 삭제하시겠습니까?`)) return;
+        const next = JSON.parse(JSON.stringify(portfolios)); delete next[name].accounts[acc]; setPortfolios(next);
+      };
+      const addHolding = (name, acc, stockName) => {
+        if(!stockName) return; const next = JSON.parse(JSON.stringify(portfolios)); next[name].accounts[acc].holdings[stockName] = 0; if (!next[name].accounts[acc].avgPrices) next[name].accounts[acc].avgPrices = {}; next[name].accounts[acc].avgPrices[stockName] = 0; setPortfolios(next);
+      };
+      const removeHolding = (name, acc, stockName) => {
+        if(!confirm(`[${stockName}] 항목을 삭제하시겠습니까?`)) return;
+        const next = JSON.parse(JSON.stringify(portfolios)); delete next[name].accounts[acc].holdings[stockName]; if (next[name].accounts[acc].avgPrices) delete next[name].accounts[acc].avgPrices[stockName]; setPortfolios(next);
+      };
+
+      const handleSaveDividend = () => {
+        if (!divInputMonth) return;
+        let amt = 0; let newBreakdown = {};
+        if (isAutoDivMode) {
+          amt = calculatedTotalDiv;
+          Object.entries(perShareDivs).forEach(([s, div]) => { const shares = totalSharesPerStock[s] || 0; const totalDiv = div * shares; if (totalDiv > 0) newBreakdown[s] = totalDiv; });
+          const extra = Number(String(extraDivAmount).replace(/[^0-9]/g, '')); if (extra > 0) newBreakdown['기타 종목 합산'] = extra;
+        } else {
+          amt = Number(String(divInputAmount).replace(/[^0-9]/g, '')); if (amt > 0) newBreakdown['수동 입력 금액'] = amt;
+        }
+        if (amt <= 0) { if(!confirm("저장할 배당금액이 0원입니다. 이대로 저장하시겠습니까?")) return; }
+        setDividends(prev => { 
+          const next = prev.filter(d => d.month !== divInputMonth).concat({ month: divInputMonth, amount: amt, breakdown: newBreakdown }); 
+          return next.sort((a,b) => a.month.localeCompare(b.month)); 
+        });
+        setDivInputAmount(''); setPerShareDivs({}); setExtraDivAmount('');
+        alert(`${divInputMonth} 배당금 ${format(amt)}원이 저장되었습니다.`);
+      };
+
+      const renderHistoryChart = () => {
+        if (history.length === 0) return <div className="p-10 text-center text-slate-400 font-bold border-2 border-dashed border-slate-200 rounded-2xl">아직 기록이 없습니다. 대시보드에서 기록을 남겨보세요.</div>;
+        const padX = 30; const padY = 30; const width = Math.max(400, history.length * 60); const height = 180;
+        const vals = history.map(h => h.netWorth); const maxVal = Math.max(...vals); const minVal = Math.min(...vals) * 0.95; const range = (maxVal - minVal) === 0 ? 1 : (maxVal - minVal);
+        const points = history.map((d, i) => {
+          const x = padX + (i * ((width - 2*padX) / Math.max(history.length - 1, 1)));
+          const y = height - padY - ((d.netWorth - minVal) / range) * (height - 2*padY);
+          return { x, y, val: d.netWorth, date: d.date };
+        });
+        const pointString = points.map(p => `${p.x},${p.y}`).join(' ');
+
+        return (
+          <div className="overflow-x-auto no-scrollbar w-full pt-4 pb-2">
+            <svg width={width} height={height} className="overflow-visible">
+              <line x1="0" y1={height - padY} x2={width} y2={height - padY} stroke="#f1f5f9" strokeWidth="2" />
+              <polyline points={pointString} fill="none" stroke="#6366f1" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="drop-shadow-md" />
+              {points.map((p, i) => (
+                <g key={i} className="group cursor-pointer">
+                  <circle cx={p.x} cy={p.y} r="15" fill="transparent" />
+                  <circle cx={p.x} cy={p.y} r="4" fill="#ffffff" stroke="#6366f1" strokeWidth="2" className="group-hover:r-[6px] group-hover:stroke-indigo-500 transition-all duration-200 shadow-sm" />
+                  <g className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <rect x={p.x - 40} y={p.y - 35} width="80" height="24" rx="4" fill="#334155" />
+                    <text x={p.x} y={p.y - 18} textAnchor="middle" fontSize="11" fill="#ffffff" fontWeight="bold">{formatSmall(p.val)}</text>
+                  </g>
+                  <text x={p.x} y={height - 5} textAnchor="middle" fontSize="11" fill="#94a3b8" fontWeight="bold">{p.date.slice(5)}</text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        );
+      };
+
+      const renderDividendChart = () => {
+        if (dividends.length === 0) return <div className="p-10 text-center text-slate-400 font-bold border-2 border-dashed border-slate-200 rounded-2xl">기록된 배당금이 없습니다.</div>;
+        const padX = 30; const padY = 30; const width = Math.max(400, dividends.length * 60); const height = 180;
+        const vals = dividends.map(d => d.amount); const maxVal = Math.max(...vals); const minVal = 0; const range = (maxVal - minVal) === 0 ? 1 : (maxVal - minVal);
+        const points = dividends.map((d, i) => {
+          const x = padX + (i * ((width - 2*padX) / Math.max(dividends.length - 1, 1)));
+          const y = height - padY - ((d.amount - minVal) / range) * (height - 2*padY);
+          return { x, y, val: d.amount, month: d.month };
+        });
+        const pointString = points.map(p => `${p.x},${p.y}`).join(' ');
+
+        return (
+          <div className="overflow-x-auto no-scrollbar w-full pt-4 pb-2">
+            <svg width={width} height={height} className="overflow-visible">
+              <line x1="0" y1={height - padY} x2={width} y2={height - padY} stroke="#f1f5f9" strokeWidth="2" />
+              <polyline points={pointString} fill="none" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="drop-shadow-md" />
+              {points.map((p, i) => (
+                <g key={i} className="group cursor-pointer">
+                  <circle cx={p.x} cy={p.y} r="15" fill="transparent" />
+                  <circle cx={p.x} cy={p.y} r="4" fill="#ffffff" stroke="#f59e0b" strokeWidth="2" className="group-hover:r-[6px] group-hover:stroke-amber-500 transition-all duration-200 shadow-sm" />
+                  <g className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <rect x={p.x - 40} y={p.y - 35} width="80" height="24" rx="4" fill="#334155" />
+                    <text x={p.x} y={p.y - 18} textAnchor="middle" fontSize="11" fill="#ffffff" fontWeight="bold">{formatSmall(p.val)}</text>
+                  </g>
+                  <text x={p.x} y={height - 5} textAnchor="middle" fontSize="11" fill="#94a3b8" fontWeight="bold">{p.month.slice(2)}</text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        );
+      };
+
+      if (loading) return <div className="min-h-screen flex items-center justify-center font-bold text-slate-400">데이터를 불러오는 중...</div>;
+
+      return (
+        <div className="max-w-4xl mx-auto p-4 md:p-6 pb-24">
+          <header className="mb-8">
+            <div className="flex justify-between items-center mb-5 gap-2">
+              <h1 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tight truncate flex-1">📊 우리집 자산 포트폴리오</h1>
+              <div className="flex gap-1 sm:gap-2 shrink-0">
+                <button onClick={() => setIsDarkMode(!isDarkMode)} className={`text-[10px] sm:text-xs px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl font-bold transition-colors shrink-0 ${isDarkMode ? 'bg-amber-400 text-amber-900 hover:bg-amber-300' : 'bg-slate-700 text-amber-300 hover:bg-slate-800'}`}>
+                  {isDarkMode ? '☀️주간' : '🌙야간'}
+                </button>
+                <button onClick={exportData} className="text-[10px] sm:text-xs bg-slate-200 hover:bg-slate-300 text-slate-700 px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl font-bold transition-colors shrink-0">💾백업</button>
+                <button onClick={importData} className="text-[10px] sm:text-xs bg-slate-800 hover:bg-slate-700 text-white px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl font-bold transition-colors shrink-0">📥복원</button>
+              </div>
+            </div>
+            
+            <div className="flex justify-between items-center mb-4 bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+              <input type="date" value={global.date} onChange={e => setGlobal({...global, date: e.target.value})} className="border-none bg-slate-50 p-2 rounded-xl font-bold text-sm text-slate-700 cursor-pointer w-full max-w-[160px]" />
+              <span className="text-xs font-bold text-slate-500 px-2 flex items-center gap-1 shrink-0 whitespace-nowrap">
+                {saveStatus === 'saved' ? <><span className="w-2 h-2 rounded-full bg-green-500"></span> 저장됨</> : <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> 저장중</>}
+              </span>
+            </div>
+            
+            <button onClick={saveRecord} className="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white py-3.5 rounded-2xl font-black shadow-lg shadow-slate-900/20 transition-all flex flex-col items-center justify-center gap-0.5">
+              <span className="text-base truncate px-2 text-center w-full">📅 [ {global.date} ] 기준으로 기록 저장하기</span>
+              <span className="text-[10px] text-slate-400 font-normal truncate px-2 w-full text-center">위 날짜를 과거로 맞추면 예전 기록도 추가할 수 있습니다</span>
+            </button>
+          </header>
+
+          <nav className="flex mb-8 bg-white p-1.5 rounded-full shadow-sm border border-slate-100 overflow-x-auto no-scrollbar relative">
+            {[['dashboard', '대시보드'], ['inputs', '단가입력'], ['portfolio', '포트폴리오'], ['history', '기록']].map(([id, label]) => (
+              <button key={id} onClick={() => setTab(id)} className={`flex-1 min-w-0 px-2 py-2.5 rounded-full font-bold text-[11px] sm:text-sm truncate transition-all duration-300 shrink-0 ${tab === id ? 'bg-indigo-600 text-white shadow-md' : 'bg-transparent text-slate-500 hover:text-indigo-600 hover:bg-indigo-50'}`}>{label}</button>
+            ))}
+          </nav>
+
+          {tab === 'dashboard' && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+              <div className="bg-gradient-to-br from-indigo-600 via-blue-600 to-sky-500 p-8 rounded-[2rem] text-white shadow-xl shadow-indigo-200 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-900/20 rounded-full blur-xl -ml-10 -mb-10"></div>
+                
+                <div className="relative z-10">
+                  <p className="text-indigo-100 text-sm font-bold mb-3 flex justify-between items-center tracking-wide">
+                    가족 합산 순자산
+                    {prevStats && (
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-black backdrop-blur-md bg-white/20 border border-white/10 shrink-0 ml-2 ${prevStats.diffAmount >= 0 ? 'text-green-200' : 'text-red-200'}`}>
+                        {prevStats.diffAmount >= 0 ? '▲' : '▼'} {formatSmall(Math.abs(prevStats.diffAmount))}원 ({prevStats.diffAmount > 0 ? '+' : ''}{prevStats.diffPercent.toFixed(2)}%)
+                      </span>
+                    )}
+                  </p>
+                  <h2 className="text-4xl md:text-5xl font-black tracking-tight drop-shadow-sm truncate">{format(stats.netWorth)}원</h2>
+                  
+                  <div className="mt-8 pt-5 border-t border-white/20 flex justify-between text-sm font-bold">
+                    <span className="flex items-center gap-1 truncate pr-2"><span className="w-1.5 h-1.5 rounded-full bg-green-300 shrink-0"></span> 총자산: {formatSmall(stats.totalAssets)}</span>
+                    <span className="text-indigo-200 flex items-center gap-1 truncate"><span className="w-1.5 h-1.5 rounded-full bg-red-300 shrink-0"></span> 총부채: {formatSmall(otherAssetsList.filter(a => a.type === 'debt').reduce((acc, item) => acc + (global[item.id] || 0), 0))}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
+                <div className="flex justify-between items-end mb-2">
+                  <span className="text-xs font-bold text-slate-500 flex items-center gap-1 truncate pr-2">🏁 장기 자산 목표 달성률</span>
+                  <span className="text-sm font-black text-slate-800 shrink-0">{((stats.netWorth / (global.targetGoal || 1000000000)) * 100).toFixed(1)}%</span>
+                </div>
+                <div className="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex">
+                  <div className="h-full bg-gradient-to-r from-sky-400 to-indigo-500 rounded-full transition-all duration-1000 ease-out" style={{ width: `${Math.min((stats.netWorth / (global.targetGoal || 1000000000)) * 100, 100)}%` }}></div>
+                </div>
+                <p className="text-[10px] text-right mt-1.5 text-slate-400 font-bold truncate">목표: {formatSmall(global.targetGoal || 1000000000)}원</p>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm text-center col-span-2 relative overflow-hidden flex flex-col items-center">
+                  <div className="absolute top-0 right-0 w-24 h-24 bg-red-50 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                  <p className="text-slate-500 text-sm font-bold mb-3 relative z-10 w-full truncate">📈 가족 주식 총 수익금</p>
+                  <p className={`text-4xl md:text-5xl font-black tracking-tight relative z-10 w-full truncate ${stats.totalProfit >= 0 ? 'text-red-500' : 'text-blue-500'}`}>
+                    {stats.totalProfit > 0 ? '+' : ''}{format(stats.totalProfit)}<span className="text-2xl md:text-3xl ml-1">원</span>
+                  </p>
+                  <p className={`text-sm font-bold mt-3 relative z-10 w-full truncate ${stats.totalProfit >= 0 ? 'text-red-400' : 'text-blue-400'}`}>
+                    총 수익률: {stats.totalPrincipal ? ((stats.totalProfit / stats.totalPrincipal) * 100).toFixed(2) : 0}%
+                  </p>
+                </div>
+                
+                <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100 shadow-sm text-center min-w-0">
+                  <p className="text-slate-400 text-[11px] font-bold mb-1 truncate">현재 주식+예수금 평가액</p>
+                  <p className="text-lg font-black text-slate-800 tracking-tight truncate">{formatSmall(stats.stockVal + stats.cashVal)}원</p>
+                </div>
+                <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100 shadow-sm text-center min-w-0">
+                  <p className="text-slate-400 text-[11px] font-bold mb-1 truncate">총 투자 원금</p>
+                  <p className="text-lg font-black text-slate-800 tracking-tight truncate">{formatSmall(stats.totalPrincipal)}원</p>
+                </div>
+              </div>
+
+              {pieData.segments.length > 0 && (
+                <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm mt-2">
+                  <h3 className="font-black text-slate-800 mb-6 text-lg truncate">🍩 종목 포트폴리오 비율</h3>
+                  <div className="flex flex-col md:flex-row items-center gap-8 w-full">
+                    <div className="w-40 h-40 rounded-full shadow-inner border-[6px] border-slate-50 shrink-0" style={{ background: pieData.gradient }}></div>
+                    <div className="flex-1 min-w-0 w-full grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-6 text-sm">
+                      {pieData.segments.map(s => (
+                        <div key={s.name} className="flex items-center gap-3 min-w-0">
+                          <span className="w-3 h-3 rounded-full shadow-sm shrink-0" style={{ backgroundColor: s.color }}></span>
+                          <span className="font-bold text-slate-600 truncate flex-1 text-sm">{s.name}</span>
+                          <div className="text-right leading-tight shrink-0">
+                            <span className="font-black text-slate-800 text-sm block">{s.percent.toFixed(1)}%</span>
+                            <span className="text-[11px] font-bold text-slate-400">{formatSmall(s.val)}원</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {categoryPieData.segments.length > 0 && (
+                <div className="bg-slate-900 p-6 rounded-[2rem] border-none shadow-xl mt-4 text-white relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-xl"></div>
+                  <h3 className="font-black mb-6 text-lg truncate">🎯 투자 성향 (섹터) 비율</h3>
+                  <div className="flex flex-col md:flex-row items-center gap-8 relative z-10 w-full">
+                    <div className="w-40 h-40 rounded-full shadow-2xl border-[6px] border-slate-800 shrink-0" style={{ background: categoryPieData.gradient }}></div>
+                    <div className="flex-1 min-w-0 w-full grid grid-cols-1 sm:grid-cols-2 gap-y-5 gap-x-6 text-sm">
+                      {categoryPieData.segments.map(s => (
+                        <div key={s.name} className="flex items-center gap-3 min-w-0">
+                          <span className="w-3.5 h-3.5 rounded-full shadow-md shrink-0" style={{ backgroundColor: s.color }}></span>
+                          <span className="font-bold text-slate-300 flex-1 truncate">{s.name}</span>
+                          <div className="text-right leading-tight shrink-0">
+                            <span className="font-black text-white text-sm block">{s.percent.toFixed(1)}%</span>
+                            <span className="text-[11px] font-bold text-slate-400">{formatSmall(s.val)}원</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm mt-4">
+                <h3 className="font-black text-slate-800 mb-4 text-lg flex items-center justify-between min-w-0">
+                  <span className="flex items-center gap-2 truncate pr-2">💸 월별 배당금 수익 추이</span>
+                  {dividends.length > 0 && <span className="text-[11px] md:text-xs text-amber-600 bg-amber-50 px-3 py-1.5 rounded-lg font-black border border-amber-100 shrink-0">누적 {dividends.length}회</span>}
+                </h3>
+                
+                {renderDividendChart()}
+
+                {recentDividendBreakdown && (
+                  <div className="mt-6 border-t border-slate-100 pt-5">
+                    <h4 className="font-bold text-sm text-slate-700 mb-4 truncate">가장 최근 수령한 개별 비중 ({recentDividendBreakdown.month})</h4>
+                    <div className="space-y-4">
+                      {recentDividendBreakdown.items.map(([name, amount], idx) => {
+                        const percent = (amount / recentDividendBreakdown.maxVal) * 100;
+                        const totalPercent = (amount / recentDividendBreakdown.total) * 100;
+                        return (
+                          <div key={name} className="relative group min-w-0">
+                            <div className="flex justify-between items-end mb-1.5 relative z-10 min-w-0">
+                              <span className="text-xs md:text-sm font-bold text-slate-700 truncate flex-1 pr-2">
+                                {name} <span className="text-[10px] text-slate-400 font-bold ml-1 shrink-0">({totalPercent.toFixed(1)}%)</span>
+                              </span>
+                              <span className="text-xs md:text-sm font-black text-slate-800 whitespace-nowrap shrink-0">{format(amount)}원</span>
+                            </div>
+                            <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+                              <div className="h-full bg-gradient-to-r from-amber-400 to-amber-300 rounded-full transition-all duration-1000 ease-out" style={{ width: `${percent}%` }}></div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3 pt-6">
+                <h3 className="font-black text-slate-800 mb-4 text-lg truncate">👨‍👩‍👧‍👦 구성원별 자산 요약</h3>
+                {Object.entries(stats.pStats).map(([name, d]) => (
+                  <div key={name} className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex justify-between items-center group hover:border-indigo-100 transition-colors min-w-0">
+                    <span className="font-black text-indigo-700 bg-indigo-50 px-4 py-2 rounded-xl text-sm shrink-0 mr-3">{name}</span>
+                    <div className="text-right min-w-0 flex-1 flex flex-col items-end">
+                      <p className="font-black text-slate-900 text-lg tracking-tight truncate w-full text-right">{format(d.total)}원</p>
+                      <p className={`text-xs font-bold mt-1 truncate w-full text-right ${d.profit >= 0 ? 'text-red-500' : 'text-blue-500'}`}>{d.yield.toFixed(1)}% ({formatSmall(d.profit)}원)</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {tab === 'inputs' && (
+             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
+                <h3 className="font-black text-lg text-slate-800 mb-2 truncate">📈 오늘 주식 종가 입력</h3>
+                <p className="text-[10px] text-slate-400 mb-5 break-keep">※ 종목 앞의 ☰ 아이콘을 꾹 누른 채로 드래그하면 순서를 변경할 수 있습니다.</p>
+                <div className="flex gap-2 mb-6">
+                  <input type="text" value={newStockName} onChange={e => setNewStockName(e.target.value)} placeholder="새 종목 이름" className="flex-1 bg-slate-50 border border-slate-200 px-4 py-3 rounded-xl font-bold text-slate-700 text-sm min-w-0" />
+                  <button onClick={addStockList} className="bg-slate-800 hover:bg-slate-700 text-white px-5 rounded-xl font-bold transition-colors shrink-0">추가</button>
+                </div>
+                
+                <Reorder.Group axis="y" values={stockList} onReorder={setStockList} className="space-y-3">
+                  {stockList.map((s) => (
+                    <StockReorderItem 
+                      key={s} 
+                      s={s} 
+                      ticker={tickers[s]}
+                      onTickerChange={(stock, value) => setTickers({...tickers, [stock]: value})}
+                      price={prices[s]}
+                      onPriceChange={(stock, value) => setPrices({...prices, [stock]: Number(value.replace(/[^0-9]/g,''))})}
+                      onRemove={removeStockList}
+                      format={format}
+                    />
+                  ))}
+                </Reorder.Group>
+              </div>
+
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="font-black text-lg text-slate-800 truncate pr-2">💰 지수 및 기타 자산</h3>
+                  <button onClick={addOtherAsset} className="text-[10px] sm:text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-2 rounded-xl font-bold transition-colors shrink-0 whitespace-nowrap">➕ 항목 추가</button>
+                </div>
+                
+                <div className="mb-4 bg-sky-50 p-4 rounded-2xl border border-sky-100">
+                  <label className="text-[11px] font-black px-2 py-1 rounded-md bg-sky-200 text-sky-800 mb-2 inline-block">🏁 최종 자산 목표액</label>
+                  <div className="relative">
+                    <input type="text" value={global.targetGoal ? format(global.targetGoal) : ''} onChange={e => setGlobal({...global, targetGoal: Number(e.target.value.replace(/[^0-9]/g,''))})} className="w-full bg-white border-2 border-sky-200 p-3 rounded-xl text-right font-black text-sky-800 shadow-inner pr-8" placeholder="1,000,000,000" />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-sky-600">원</span>
+                  </div>
+                </div>
+
+                {/* ✅ 기타 자산 드래그 앤 드롭 영역 추가 */}
+                <Reorder.Group axis="y" values={otherAssetsList} onReorder={setOtherAssetsList} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {otherAssetsList.map(item => (
+                    <DraggableBlock key={item.id} value={item} className="bg-slate-50 p-4 rounded-2xl border border-slate-100 min-w-0">
+                      {(dragControls) => (
+                        <>
+                          <div className="flex justify-between items-center mb-2 min-w-0">
+                            <div className="flex items-center gap-2 flex-1 min-w-0 pr-2">
+                              <div
+                                className="text-slate-400 hover:text-slate-600 text-lg font-black flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing"
+                                onPointerDown={(e) => { e.stopPropagation(); dragControls.start(e); }}
+                                style={{ touchAction: "none" }}
+                              >☰</div>
+                              <label className={`text-[11px] font-bold px-2 py-1 rounded-md truncate max-w-[70%] ${item.type === 'debt' ? 'bg-red-50 text-red-600' : item.type === 'index' ? 'bg-slate-200 text-slate-600' : 'bg-blue-50 text-blue-600'}`}>{item.label}</label>
+                            </div>
+                            <button onClick={() => removeOtherAsset(item.id, item.label)} className="text-slate-300 hover:text-red-500 text-xs font-bold px-2 shrink-0">삭제</button>
+                          </div>
+                          <div className="relative">
+                            <input type="text" value={global[item.id] ? format(global[item.id]) : ''} onChange={e => setGlobal({...global, [item.id]: Number(e.target.value.replace(/[^0-9]/g,''))})} className="w-full bg-white border border-slate-200 p-3 rounded-xl text-right font-black text-slate-800 shadow-inner pr-8" placeholder="0" />
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                              {item.type === 'index' ? 'pt' : '원'}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </DraggableBlock>
+                  ))}
+                </Reorder.Group>
+              </div>
+            </motion.div>
+          )}
+
+          {tab === 'portfolio' && (
+             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+              <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex gap-2">
+                <input type="text" value={newMemberName} onChange={e => setNewMemberName(e.target.value)} placeholder="새 구성원 이름" className="flex-1 bg-slate-50 border border-slate-200 px-4 py-3 rounded-xl font-bold text-slate-700 text-sm min-w-0" />
+                <button onClick={addMember} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 rounded-xl font-bold transition-colors shrink-0">추가</button>
+              </div>
+
+              <Reorder.Group 
+                axis="y" 
+                values={Object.keys(portfolios)} 
+                onReorder={(newOrderKeys) => {
+                  const next = {};
+                  newOrderKeys.forEach(k => { next[k] = portfolios[k]; });
+                  setPortfolios(next);
+                }} 
+                className="space-y-6"
+              >
+                {Object.keys(portfolios).map((name) => {
+                  const p = portfolios[name];
+                  return (
+                    <DraggableBlock key={name} value={name} className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
+                      {(memberDragControls) => (
+                        <>
+                          <div 
+                            onClick={() => setExpandedMember(expandedMember === name ? null : name)}
+                            className="bg-slate-800 p-5 flex justify-between items-center cursor-pointer select-none hover:bg-slate-700 transition-colors min-w-0"
+                          >
+                            <div className="flex items-center gap-2 flex-1 min-w-0 pr-3">
+                              <div
+                                className="text-slate-500 hover:text-white text-lg font-black pr-2 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing"
+                                onPointerDown={(e) => { e.stopPropagation(); memberDragControls.start(e); }}
+                                style={{ touchAction: "none" }}
+                              >☰</div>
+                              <span className="w-2 h-2 rounded-full bg-green-400 shrink-0"></span>
+                              <span className="font-black text-white text-lg tracking-wide truncate flex-1">{name}의 자산 관리</span>
+                            </div>
+                            <span className="text-[11px] font-bold text-white bg-slate-600 px-3 py-1.5 rounded-lg shrink-0 whitespace-nowrap">
+                              {expandedMember === name ? '닫기 ▲' : '자세히 보기 ▼'}
+                            </span>
+                          </div>
+                          
+                          <AnimatePresence>
+                            {expandedMember === name && (
+                              <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+                                <div className="p-4 md:p-6 space-y-6 md:space-y-8 bg-slate-50/30">
+                                  
+                                  <div className="flex justify-end gap-2 mb-2">
+                                    <button onClick={() => addAccount(name)} className="text-[11px] bg-slate-600 hover:bg-slate-500 text-white px-3 py-1.5 rounded-lg font-bold transition-colors shrink-0">➕ 계좌추가</button>
+                                    <button onClick={() => removeMember(name)} className="text-[11px] bg-red-500/80 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg font-bold transition-colors shrink-0">구성원 삭제</button>
+                                  </div>
+
+                                  <div className="bg-emerald-50 p-4 md:p-5 rounded-2xl border border-emerald-100 min-w-0">
+                                    <label className="block text-[11px] md:text-xs font-black text-emerald-700 mb-2 tracking-wider truncate">💰 현재 총 투자 원금 (수익률 계산 기준)</label>
+                                    <div className="relative w-full">
+                                      <input type="text" value={p.principal ? format(p.principal) : ''} onChange={e => {
+                                        const next = JSON.parse(JSON.stringify(portfolios)); next[name].principal = Number(e.target.value.replace(/[^0-9]/g,'')); setPortfolios(next);
+                                      }} className="w-full bg-white border-2 border-emerald-200 p-2.5 rounded-xl text-right font-black text-emerald-700 text-sm md:text-base shadow-inner pr-8" placeholder="0" />
+                                      <span className="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-emerald-700 text-xs md:text-sm">원</span>
+                                    </div>
+                                  </div>
+
+                                  <Reorder.Group
+                                    axis="y"
+                                    values={Object.keys(p.accounts)}
+                                    onReorder={(newOrderKeys) => {
+                                      const next = JSON.parse(JSON.stringify(portfolios));
+                                      const newAccounts = {};
+                                      newOrderKeys.forEach(k => { newAccounts[k] = p.accounts[k]; });
+                                      next[name].accounts = newAccounts;
+                                      setPortfolios(next);
+                                    }}
+                                    className="space-y-6"
+                                  >
+                                    {Object.keys(p.accounts).map((acc) => {
+                                      const d = p.accounts[acc];
+                                      return (
+                                        <DraggableBlock key={acc} value={acc} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                                          {(accDragControls) => (
+                                            <>
+                                              <div 
+                                                onClick={() => setExpandedAccount(expandedAccount === `${name}-${acc}` ? null : `${name}-${acc}`)}
+                                                className="p-4 flex justify-between items-center cursor-pointer bg-slate-50 hover:bg-slate-100 transition-colors border-b border-slate-100 min-w-0"
+                                              >
+                                                <div className="flex items-center flex-1 min-w-0 pr-3">
+                                                  <div
+                                                    className="text-slate-400 hover:text-indigo-600 text-lg font-black pr-2 flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing"
+                                                    onPointerDown={(e) => { e.stopPropagation(); accDragControls.start(e); }}
+                                                    style={{ touchAction: "none" }}
+                                                  >☰</div>
+                                                  <h4 className="text-sm font-black text-indigo-700 flex-1 truncate">{acc} 계좌 </h4>
+                                                </div>
+                                                <span className="text-[10px] font-bold text-slate-500 bg-white px-2 py-1 rounded-md border border-slate-200 shadow-sm shrink-0 whitespace-nowrap">
+                                                  {expandedAccount === `${name}-${acc}` ? '종목 접기 ▲' : '보유 종목 열기 ▼'}
+                                                </span>
+                                              </div>
+
+                                              <AnimatePresence>
+                                                {expandedAccount === `${name}-${acc}` && (
+                                                  <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+                                                    <div className="p-4 space-y-4">
+                                                      <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-200/60 min-w-0">
+                                                        <div className="flex gap-2 shrink-0">
+                                                          <button onClick={(e) => { e.stopPropagation(); renameAccount(name, acc); }} className="text-xs font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded-lg shrink-0">✏️ 변경</button>
+                                                          <button onClick={(e) => { e.stopPropagation(); removeAccount(name, acc); }} className="text-xs font-bold text-slate-400 hover:text-red-500 px-2 py-1 shrink-0">삭제</button>
+                                                        </div>
+                                                        <select onChange={(e) => { addHolding(name, acc, e.target.value); e.target.value = ""; }} className="text-[11px] md:text-xs font-bold bg-white text-slate-700 border border-slate-200 px-2 py-1.5 rounded-xl outline-none shadow-sm cursor-pointer ml-2 flex-1 min-w-0">
+                                                          <option value="">➕ 종목 추가</option>
+                                                          {stockList.filter(s => Object.keys(d.holdings).indexOf(s) === -1).map(s => <option key={s} value={s}>{s}</option>)}
+                                                        </select>
+                                                      </div>
+                                                      
+                                                      <div className="grid gap-3">
+                                                        <Reorder.Group 
+                                                          axis="y" 
+                                                          values={Object.keys(d.holdings)} 
+                                                          onReorder={(newOrderKeys) => {
+                                                            const next = JSON.parse(JSON.stringify(portfolios));
+                                                            const currentHoldings = next[name].accounts[acc].holdings;
+                                                            const newHoldings = {};
+                                                            newOrderKeys.forEach(k => {
+                                                              newHoldings[k] = currentHoldings[k];
+                                                            });
+                                                            next[name].accounts[acc].holdings = newHoldings;
+                                                            setPortfolios(next);
+                                                          }} 
+                                                          className="space-y-3"
+                                                        >
+                                                          {Object.entries(d.holdings).map(([s, q]) => {
+                                                            const currentAvgPrice = (d.avgPrices && d.avgPrices[s]) || 0;
+                                                            const currentStockPrice = prices[s] || 0;
+                                                            
+                                                            return (
+                                                              <HoldingReorderItem 
+                                                                key={s} 
+                                                                s={s} 
+                                                                q={q} 
+                                                                name={name} 
+                                                                acc={acc} 
+                                                                currentAvgPrice={currentAvgPrice} 
+                                                                currentStockPrice={currentStockPrice} 
+                                                                stockCategory={stockCategories[s]} 
+                                                                onCategoryChange={(stock, val) => setStockCategories({...stockCategories, [stock]: val})} 
+                                                                onRemove={removeHolding} 
+                                                                onQuantityChange={(n, a, stock, val) => {
+                                                                  const next = JSON.parse(JSON.stringify(portfolios)); 
+                                                                  next[n].accounts[a].holdings[stock] = Number(val.replace(/[^0-9]/g,'')); 
+                                                                  setPortfolios(next);
+                                                                }} 
+                                                                onAvgPriceChange={(n, a, stock, val) => {
+                                                                  const next = JSON.parse(JSON.stringify(portfolios));
+                                                                  if(!next[n].accounts[a].avgPrices) next[n].accounts[a].avgPrices = {};
+                                                                  next[n].accounts[a].avgPrices[stock] = Number(val.replace(/[^0-9]/g,''));
+                                                                  setPortfolios(next);
+                                                                }} 
+                                                                format={format} 
+                                                              />
+                                                            );
+                                                          })}
+                                                        </Reorder.Group>
+                                                        
+                                                        {d.cash !== undefined && (
+                                                          <div className="flex justify-between items-center gap-3 bg-blue-50/50 p-3 rounded-xl border border-blue-100 mt-2 min-w-0">
+                                                            <span className="text-[11px] md:text-xs font-black text-blue-700 md:ml-8 flex-1 truncate pr-2">💵 계좌 내 예수금 (현금)</span>
+                                                            <div className="relative w-28 md:w-32 shrink-0">
+                                                              <input type="text" value={d.cash ? format(d.cash) : ''} onChange={e => {
+                                                                const next = JSON.parse(JSON.stringify(portfolios)); next[name].accounts[acc].cash = Number(e.target.value.replace(/[^0-9]/g,'')); setPortfolios(next);
+                                                              }} className="w-full bg-white border-2 border-blue-200 p-2 rounded-xl text-right font-black text-blue-700 pr-6 shadow-inner text-sm md:text-base" placeholder="0" />
+                                                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-blue-400">원</span>
+                                                            </div>
+                                                          </div>
+                                                        )}
+                                                      </div>
+                                                    </div>
+                                                  </motion.div>
+                                                )}
+                                              </AnimatePresence>
+                                            </>
+                                          )}
+                                        </DraggableBlock>
+                                      );
+                                    })}
+                                  </Reorder.Group>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </>
+                      )}
+                    </DraggableBlock>
+                  );
+                })}
+              </Reorder.Group>
+            </motion.div>
+          )}
+
+          {tab === 'history' && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+              
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm">
+                <h3 className="font-black text-lg mb-2 text-slate-800 flex justify-between items-center min-w-0">
+                  <span className="truncate pr-2">📈 일일 자산 누적 변화</span>
+                  <span className="text-[10px] text-slate-400 font-bold bg-slate-50 px-2 py-1 rounded-md shrink-0 whitespace-nowrap">총 {history.length}회 기록</span>
+                </h3>
+                {renderHistoryChart()}
+
+                {history.length > 0 && (
+                  <div className="mt-6 border-t border-slate-100 pt-5">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                            <th className="py-2.5 px-3 text-left font-bold text-[11px] rounded-tl-lg whitespace-nowrap">날짜</th>
+                            <th className="py-2.5 px-3 text-right font-bold text-[11px] whitespace-nowrap">순자산 금액</th>
+                            <th className="py-2.5 px-3 text-right font-bold text-[11px] whitespace-nowrap">전일대비 증감</th>
+                            <th className="py-2.5 px-2 text-center font-bold text-[11px] rounded-tr-lg whitespace-nowrap">상세</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-50">
+                          {visibleHistory.map((h, i) => (
+                            <tr key={i} className="hover:bg-slate-50/50 transition-colors">
+                              <td className="py-3 px-3 text-slate-600 font-bold text-[11px] md:text-xs whitespace-nowrap">{h.date.slice(2).replace(/-/g, '.')}</td>
+                              <td className="py-3 px-3 text-slate-800 text-right font-black tracking-tight text-xs md:text-sm whitespace-nowrap">{format(h.netWorth)}원</td>
+                              <td className="py-3 px-3 text-right whitespace-nowrap">
+                                {h.diffAmount !== 0 ? (
+                                  <span className={`inline-flex items-center text-[10px] md:text-[11px] font-bold px-2 py-1 rounded-md ${h.diffAmount > 0 ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-500'}`}>
+                                    {h.diffAmount > 0 ? '▲' : '▼'} {formatSmall(Math.abs(h.diffAmount))}원 ({h.diffAmount > 0 ? '+' : ''}{h.diffPercent.toFixed(2)}%)
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] font-bold text-slate-400 px-2">-</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-2 text-center whitespace-nowrap">
+                                <button 
+                                  onClick={() => setDetailModal(h)} 
+                                  className="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:shadow-sm px-2 py-1.5 rounded-lg text-[10px] font-black transition-all"
+                                >
+                                  🔍 상세
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {processedHistory.length > 10 && (
+                      <button 
+                        onClick={() => setShowAllHistory(!showAllHistory)}
+                        className="w-full mt-4 py-3 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1 border border-slate-200"
+                      >
+                        {showAllHistory ? '과거 기록 접기 ▲' : `과거 기록 더보기 (${processedHistory.length - 10}개) ▼`}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm">
+                <div className="flex justify-between items-center mb-6 min-w-0">
+                  <h3 className="font-black text-lg text-slate-800 flex items-center truncate pr-2">
+                    💸 월별 배당금 입력 및 저장
+                  </h3>
+                </div>
+
+                <div className="flex gap-2 mb-4 bg-slate-50 p-1.5 rounded-xl border border-slate-100 w-fit">
+                  <button onClick={() => setIsAutoDivMode(false)} className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors shrink-0 whitespace-nowrap ${!isAutoDivMode ? 'bg-white text-indigo-600 shadow-sm border border-slate-200' : 'bg-transparent text-slate-500 hover:text-slate-700'}`}>수동 입력</button>
+                  <button onClick={() => setIsAutoDivMode(true)} className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors shrink-0 whitespace-nowrap ${isAutoDivMode ? 'bg-white text-indigo-600 shadow-sm border border-slate-200' : 'bg-transparent text-slate-500 hover:text-slate-700'}`}>자동 계산 (주당 배당금 입력)</button>
+                </div>
+
+                {isAutoDivMode ? (
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-b border-slate-200/60 pb-4">
+                      <input type="month" value={divInputMonth} onChange={e => setDivInputMonth(e.target.value)} className="w-full sm:w-40 bg-white border border-slate-200 p-2.5 rounded-xl font-bold text-slate-700 text-sm shadow-sm shrink-0" />
+                      <span className="text-xs font-bold text-slate-500 break-keep">배당이 들어온 종목의 <span className="text-indigo-500">'주당 배당금'</span>을 입력하세요.</span>
+                    </div>
+                    
+                    <div className="max-h-64 overflow-y-auto pr-2 space-y-2 no-scrollbar">
+                      {Object.entries(totalSharesPerStock).map(([s, q]) => (
+                        <div key={s} className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm gap-3 min-w-0">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[11px] md:text-xs font-bold text-slate-700 truncate w-full">{s}</p>
+                            <p className="text-[10px] text-slate-400 font-bold mt-0.5 truncate w-full">총 보유: {format(q)}주</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="relative w-20 md:w-24 shrink-0">
+                              <input 
+                                type="text" 
+                                value={perShareDivs[s] || ''} 
+                                onChange={e => setPerShareDivs({...perShareDivs, [s]: Number(e.target.value.replace(/[^0-9.]/g, ''))})} 
+                                placeholder="0" 
+                                className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-right font-black text-indigo-600 text-sm pr-5" 
+                              />
+                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">원</span>
+                            </div>
+                            <span className="text-[11px] md:text-xs font-black text-slate-800 w-16 md:w-20 text-right truncate shrink-0">
+                              {format((perShareDivs[s] || 0) * q)}원
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+
+                      <div className="flex justify-between items-center bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 shadow-sm gap-3 mt-2 min-w-0">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] md:text-xs font-black text-indigo-700 truncate w-full">➕ 기타 배당금 합산</p>
+                          <p className="text-[10px] text-indigo-500 font-bold mt-0.5 truncate w-full">매도한 종목 등</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="relative w-28 md:w-32 shrink-0">
+                            <input 
+                              type="text" 
+                              value={extraDivAmount ? format(extraDivAmount) : ''} 
+                              onChange={e => setExtraDivAmount(e.target.value.replace(/[^0-9]/g, ''))} 
+                              placeholder="총액 입력" 
+                              className="w-full bg-white border border-indigo-200 p-1.5 rounded-lg text-right font-black text-indigo-600 text-sm pr-5 shadow-inner" 
+                            />
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-indigo-400">원</span>
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+                    
+                    <div className="pt-4 border-t border-slate-200 flex justify-between items-center">
+                      <span className="font-black text-slate-700 text-sm shrink-0 pr-2">💰 총 예상 배당금</span>
+                      <span className="text-xl font-black text-amber-500 truncate">{format(calculatedTotalDiv)}원</span>
+                    </div>
+                    <button onClick={handleSaveDividend} className="w-full bg-amber-500 hover:bg-amber-600 text-white px-6 py-3.5 rounded-xl font-black transition-colors shadow-md shadow-amber-500/20 mt-2">
+                      자동 계산된 금액 저장하기
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap md:flex-nowrap gap-3 mb-6 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                    <input type="month" value={divInputMonth} onChange={e => setDivInputMonth(e.target.value)} className="w-full md:w-40 bg-white border border-slate-200 p-3 rounded-xl font-bold text-slate-700 text-sm shadow-sm" />
+                    <div className="flex-1 relative w-full">
+                      <input type="text" value={divInputAmount ? format(divInputAmount) : ''} onChange={e => setDivInputAmount(e.target.value.replace(/[^0-9]/g, ''))} placeholder="금액 직접 입력" className="w-full bg-white border border-slate-200 p-3 rounded-xl text-right font-black text-amber-600 text-sm shadow-sm pr-8" />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-300">원</span>
+                    </div>
+                    <button onClick={handleSaveDividend} className="w-full md:w-auto bg-amber-500 hover:bg-amber-600 text-white px-6 py-3 rounded-xl font-black transition-colors shadow-md shadow-amber-500/20 whitespace-nowrap">저장</button>
+                  </div>
+                )}
+                
+                {dividends.length > 0 && (
+                  <div className="mt-6 border-t border-slate-100 pt-5">
+                    <div className="flex justify-between items-center mb-3">
+                      <h4 className="font-bold text-sm text-slate-700 truncate pr-2">과거 배당금 수령 내역</h4>
+                      <p className="text-[10px] text-slate-400 shrink-0">※ 차트는 '대시보드' 탭에서 확인</p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                            <th className="py-2.5 px-3 text-left font-bold text-[11px] rounded-tl-lg whitespace-nowrap">해당 월</th>
+                            <th className="py-2.5 px-3 text-right font-bold text-[11px] whitespace-nowrap">배당 금액</th>
+                            <th className="py-2.5 px-3 text-right font-bold text-[11px] rounded-tr-lg whitespace-nowrap">전월대비 증감</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-50">
+                          {visibleDividends.map((d, i) => (
+                            <tr key={i} className="hover:bg-slate-50/50 transition-colors">
+                              <td className="py-3 px-3 text-slate-600 font-bold text-[11px] md:text-xs whitespace-nowrap">{d.month}</td>
+                              <td className="py-3 px-3 text-slate-800 text-right font-black tracking-tight text-xs md:text-sm whitespace-nowrap">{format(d.amount)}원</td>
+                              <td className="py-3 px-3 text-right whitespace-nowrap">
+                                {d.diffAmount !== 0 ? (
+                                  <span className={`inline-flex items-center text-[10px] md:text-[11px] font-bold px-2 py-1 rounded-md ${d.diffAmount > 0 ? 'bg-amber-50 text-amber-600' : 'bg-red-50 text-red-500'}`}>
+                                    {d.diffAmount > 0 ? '▲' : '▼'} {formatSmall(Math.abs(d.diffAmount))}원 ({d.diffAmount > 0 ? '+' : ''}{d.diffPercent.toFixed(1)}%)
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] font-bold text-slate-400 px-2">-</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {processedDividends.length > 10 && (
+                      <button 
+                        onClick={() => setShowAllDividends(!showAllDividends)}
+                        className="w-full mt-4 py-3 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1 border border-slate-200"
+                      >
+                        {showAllDividends ? '과거 기록 접기 ▲' : `과거 기록 더보기 (${processedDividends.length - 10}개) ▼`}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm">
+                <div className="flex justify-between items-center mb-6 min-w-0">
+                  <h3 className="font-black text-lg text-slate-800 truncate pr-2">💳 매월 현금흐름 및 투자 계획</h3>
+                  <button onClick={handleAddCashFlow} className="text-[10px] sm:text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-xl font-bold transition-colors shrink-0 whitespace-nowrap">➕ 흐름 추가</button>
+                </div>
+                <div className="mb-6 bg-slate-50 p-4 rounded-2xl min-w-0">
+                  <div className="flex justify-between text-xs font-bold mb-3 min-w-0">
+                    <span className="text-blue-600 flex items-center gap-1 truncate pr-2"><span className="w-2 h-2 bg-blue-500 rounded-full shrink-0"></span> 주식/투자 {formatSmall(cashFlowStats.stockIn)}원 ({cashFlowStats.stockPercent.toFixed(0)}%)</span>
+                    <span className="text-emerald-600 flex items-center gap-1 truncate"><span className="w-2 h-2 bg-emerald-400 rounded-full shrink-0"></span> 안전/저축 {formatSmall(cashFlowStats.safeIn)}원 ({(100 - cashFlowStats.stockPercent).toFixed(0)}%)</span>
+                  </div>
+                  <div className="w-full h-4 bg-slate-200 rounded-full overflow-hidden flex shadow-inner">
+                    <div className="bg-gradient-to-r from-blue-600 to-blue-400 h-full transition-all" style={{ width: `${cashFlowStats.stockPercent}%` }}></div>
+                    <div className="bg-gradient-to-r from-emerald-400 to-emerald-300 h-full transition-all" style={{ width: `${100 - cashFlowStats.stockPercent}%` }}></div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {cashFlows.map(cf => (
+                    <div key={cf.id} className="flex justify-between items-center gap-3 bg-white p-3 rounded-xl border border-slate-100 shadow-sm hover:border-slate-300 transition-colors min-w-0">
+                      <button onClick={() => handleRemoveCashFlow(cf.id, cf.label)} className="w-6 h-6 flex items-center justify-center bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-500 rounded-md font-bold transition-colors shrink-0">✕</button>
+                      <span className={`text-[10px] font-bold px-2 py-1 rounded-md shrink-0 whitespace-nowrap ${cf.type === 'stock' ? 'bg-blue-50 text-blue-600 border border-blue-100' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'}`}>
+                        {cf.type === 'stock' ? '주식' : '안전'}
+                      </span>
+                      <span className="text-[11px] md:text-xs font-bold text-slate-700 truncate flex-1">{cf.label}</span>
+                      <input type="text" value={cf.amount ? format(cf.amount) : ''} onChange={e => handleUpdateCashFlow(cf.id, e.target.value)} className="w-24 bg-slate-50 border border-slate-200 p-2 rounded-lg text-right font-black text-slate-800 text-[11px] md:text-sm shrink-0" placeholder="0" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm">
+                <div className="flex justify-between items-end mb-5 min-w-0">
+                  <h3 className="font-black text-lg text-slate-800 truncate">🚀 10년 자산 성장 시뮬레이션</h3>
+                </div>
+                <div className="bg-indigo-50 p-4 md:p-5 rounded-2xl mb-6 flex flex-col sm:flex-row justify-between gap-4 border border-indigo-100">
+                  <div className="flex-1 min-w-0">
+                    <label className="block text-[11px] font-bold text-indigo-700 mb-2 truncate w-full">📈 예상 연평균 주식성장률(%)</label>
+                    <input type="text" value={simConfig.stockGrowth} onChange={e => setSimConfig({...simConfig, stockGrowth: Number(e.target.value.replace(/[^0-9.]/g, ''))})} className="w-full bg-white border-2 border-indigo-200 p-2.5 rounded-xl text-right font-black text-indigo-600 shadow-sm" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <label className="block text-[11px] font-bold text-amber-700 mb-2 truncate w-full">💵 예상 연평균 배당률(%)</label>
+                    <input type="text" value={simConfig.divYield} onChange={e => setSimConfig({...simConfig, divYield: Number(e.target.value.replace(/[^0-9.]/g, ''))})} className="w-full bg-white border-2 border-amber-200 p-2.5 rounded-xl text-right font-black text-amber-500 shadow-sm" />
+                  </div>
+                </div>
+                <div className="overflow-x-auto bg-slate-50 rounded-2xl border border-slate-100">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-500 border-b border-slate-200">
+                        <th className="py-3 px-3 text-left font-bold text-[11px] rounded-tl-2xl whitespace-nowrap">연도</th>
+                        <th className="py-3 px-3 text-right font-bold text-[11px] whitespace-nowrap">예상 순자산</th>
+                        <th className="py-3 px-3 text-right font-bold text-[11px] rounded-tr-2xl whitespace-nowrap">월 예상 배당금</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {simData.map((d, i) => (
+                        <tr key={i} className={`font-bold hover:bg-white transition-colors ${i === 0 ? 'bg-indigo-50/30' : ''}`}>
+                          <td className="py-3 px-3 text-slate-600 text-[11px] md:text-sm whitespace-nowrap">{d.year}</td>
+                          <td className="py-3 px-3 text-emerald-600 text-right tracking-tight text-[11px] md:text-sm whitespace-nowrap">{format(d.netWorth)}원</td>
+                          <td className="py-3 px-3 text-amber-500 text-right tracking-tight text-[11px] md:text-sm whitespace-nowrap">{format(d.div)}원</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-[11px] text-slate-400 text-center mt-4 font-bold break-keep">* 위 매월 투자/저축액이 복리로 반영된 시뮬레이션 결과입니다.</p>
+              </div>
+            </motion.div>
+          )}
+          
+          {detailModal && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-[2rem] w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl animate-[fadeIn_0.2s_ease-out]">
+                <div className="bg-white/90 backdrop-blur border-b border-slate-100 p-5 flex justify-between items-center rounded-t-[2rem] shrink-0 min-w-0">
+                  <h3 className="font-black text-lg text-slate-800 flex items-center gap-2 truncate pr-2">
+                    📊 {detailModal.date} 상세 기록
+                  </h3>
+                  <button onClick={() => setDetailModal(null)} className="w-8 h-8 flex items-center justify-center bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800 rounded-full font-bold transition-colors shrink-0">✕</button>
+                </div>
+                
+                <div className="p-5 overflow-y-auto no-scrollbar space-y-6">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 min-w-0">
+                      <p className="text-xs font-bold text-slate-400 mb-1 truncate w-full">총 순자산</p>
+                      <p className="text-[17px] font-black text-slate-800 tracking-tight truncate w-full">{format(detailModal.netWorth)}원</p>
+                    </div>
+                    <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 min-w-0">
+                      <p className="text-xs font-bold text-blue-400 mb-1 truncate w-full">주식+현금 총액</p>
+                      <p className="text-[17px] font-black text-blue-700 tracking-tight truncate w-full">{format(detailModal.stockVal)}원</p>
+                    </div>
+                    {detailModal.kospi !== undefined && (
+                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 col-span-2 min-w-0">
+                        <p className="text-xs font-bold text-slate-400 mb-1 flex items-center gap-1 truncate w-full">당시 코스피 지수</p>
+                        <p className="text-[17px] font-black text-slate-800 truncate w-full">{format(detailModal.kospi)}</p>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {detailModal.prices ? (
+                    <div className="min-w-0">
+                      <h4 className="font-black text-sm text-slate-800 mb-3 flex items-center gap-2 truncate w-full">
+                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span> 당시 종목별 종가
+                      </h4>
+                      <div className="bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
+                        {Object.entries(detailModal.prices)
+                          .filter(([_, p]) => p > 0) 
+                          .map(([s, p], i) => (
+                          <div key={s} className={`flex justify-between items-center p-3.5 text-[13px] min-w-0 ${i !== 0 ? 'border-t border-slate-50' : ''}`}>
+                            <span className="font-bold text-slate-600 truncate flex-1 pr-2">{s}</span>
+                            <span className="font-black text-slate-800 whitespace-nowrap shrink-0">{format(p)}원</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 text-center">
+                      <p className="text-sm font-bold text-slate-400 break-keep">과거 기록에는 개별주 단가 데이터가 없습니다.<br/>(오늘 이후 기록부터 제공됩니다)</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
